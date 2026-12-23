@@ -22,7 +22,8 @@ export default class PageImporterResource {
   extra;
 
   constructor(name, directory, document, prepend, extra) {
-    this.name = name;
+    // A custom transform can return "/" for a document, leaving only the file extension.
+    this.name = document && directory === '/' && name === '' ? 'index' : name;
     this.directory = directory;
     this.document = document;
     this.prepend = prepend;
