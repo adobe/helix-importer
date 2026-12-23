@@ -417,6 +417,35 @@ describe('html2md tests', () => {
 });
 
 describe('html2docx tests', () => {
+  it('uses index when generateDocumentPath returns the root path', async () => {
+    const out = await html2docx('https://www.sample.com/', '<body><h1>Home</h1></body>', {
+      generateDocumentPath: () => '/',
+    }, { createDocumentFromString });
+
+    strictEqual(out.path, '/index');
+    strictEqual(await docx2md(out.docx, { mediaHandler: new MockMediaHandler() }), out.md);
+  });
+
+  it('uses index only for the root document in a custom transform', async () => {
+    const out = await html2docx('https://www.sample.com/', '<body><p>Home</p><p>News</p></body>', {
+      transform: ({ document }) => {
+        const [home, news] = document.querySelectorAll('p');
+        return [
+          { element: home, path: '/' },
+          { element: news, path: '/news' },
+          { path: '/', report: { title: 'Home' } },
+        ];
+      },
+    }, { createDocumentFromString });
+
+    strictEqual(out[0].path, '/index');
+    strictEqual(out[1].path, '/news');
+    ok(out[0].docx);
+    ok(out[1].docx);
+    strictEqual(out[2].path, '/');
+    strictEqual(out[2].docx, undefined);
+  });
+
   it('html2docx provides a default transformation', async () => {
     const out = await html2docx('https://www.sample.com/page.html', '<html><body><h1>Hello World</h1></body></html>', null, {
       createDocumentFromString,
