@@ -11,7 +11,10 @@
  */
 
 export default class DOMUtils {
-  static EMPTY_TAGS_TO_PRESERVE = ['img', 'video', 'iframe', 'div', 'picture'];
+  // Icon fonts can render an otherwise empty element through CSS.
+  static STYLED_ICON = 'i[class]:not([class=""]), i[style]:not([style=""])';
+
+  static EMPTY_TAGS_TO_PRESERVE = ['img', 'video', 'iframe', 'div', 'picture', DOMUtils.STYLED_ICON];
 
   static fragment(document, string) {
     const tpl = document.createElement('template');
@@ -20,7 +23,13 @@ export default class DOMUtils {
   }
 
   static reviewInlineElement(document, tagName) {
-    let tags = [...document.querySelectorAll(tagName)];
+    const isIcon = (el) => tagName === 'i' && el.tagName && el.matches(DOMUtils.STYLED_ICON)
+      && el.textContent.trim() === '';
+    const getTags = () => {
+      const elements = [...document.querySelectorAll(tagName)];
+      return tagName === 'i' ? elements.filter((el) => !isIcon(el)) : elements;
+    };
+    let tags = getTags();
     // first pass, remove empty nodes
     for (let i = tags.length - 1; i >= 0; i -= 1) {
       const tag = tags[i];
@@ -31,14 +40,15 @@ export default class DOMUtils {
       }
     }
 
-    tags = [...document.querySelectorAll(tagName)];
+    tags = getTags();
     // make a first pass to find <tag>x</tag> <tag>y</tag> and move the space
     for (let i = tags.length - 1; i >= 0; i -= 1) {
       const tag = tags[i];
-      if (tag.nextSibling && tag.nextSibling.textContent === ' ') {
+      if (tag.nextSibling && tag.nextSibling.textContent === ' ' && !isIcon(tag.nextSibling)) {
         // next is a space, check next next
         const nextNext = tag.nextSibling.nextSibling;
-        if (nextNext && nextNext.tagName && nextNext.tagName.toLowerCase() === tagName) {
+        if (nextNext && nextNext.tagName
+          && nextNext.tagName.toLowerCase() === tagName && !isIcon(nextNext)) {
           // same tag
           tag.nextSibling.remove();
           tag.innerHTML = `${tag.innerHTML} `;
@@ -46,7 +56,7 @@ export default class DOMUtils {
       }
     }
 
-    tags = [...document.querySelectorAll(tagName)];
+    tags = getTags();
     // collaspe consecutive <tag>
     // and make sure element does not start ends with spaces while it is before / after some text
     for (let i = tags.length - 1; i >= 0; i -= 1) {
@@ -60,6 +70,7 @@ export default class DOMUtils {
           if (
             previous.tagName
             && previous.tagName.toLowerCase() === tagName
+            && !isIcon(previous)
             && (!previous.href || previous.href === tag.href)
           ) {
             if (tag.hasChildNodes()) {
@@ -76,7 +87,7 @@ export default class DOMUtils {
       }
     }
 
-    tags = [...document.querySelectorAll(tagName)];
+    tags = getTags();
     // extra leading and trailing spaces into a dedicated span
     for (let i = tags.length - 1; i >= 0; i -= 1) {
       const tag = tags[i];
@@ -148,7 +159,7 @@ export default class DOMUtils {
     document.querySelectorAll('span').forEach((span) => {
       // do not touch spans with images and span with a css class or an id
       if (!span.querySelector('img') && span.classList.length === 0 && !span.id && !span.getAttribute('style')) {
-        if (span.textContent === '') {
+        if (span.textContent === '' && !span.querySelector(DOMUtils.STYLED_ICON)) {
           span.remove();
         } else {
           span.replaceWith(DOMUtils.fragment(document, span.innerHTML));

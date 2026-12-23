@@ -47,6 +47,15 @@ const createDocumentFromString = (html) => {
 };
 
 describe('PageImporter tests', () => {
+  it('preserves styled icons for transforms without merging them into adjacent italics', () => {
+    const icons = '<i class="icon-star"></i><i style="color: red"></i>';
+    const html = `<p><a href="/">${icons}</a></p>`;
+    const input = `${html}<i></i><span>${icons}</span><i class="icon"> </i><i>text</i>`;
+    const { document } = new JSDOM(input).window;
+    new PageImporter({}).preProcess(document);
+    strictEqual(document.body.innerHTML, `${html}${icons}<i class="icon"> </i><i>text</i>`);
+  });
+
   const storageHandler = new MemoryHandler(logger);
   const config = {
     storageHandler,
